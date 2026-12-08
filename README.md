@@ -1,149 +1,139 @@
 # Konserin
 
-Website informasi jadwal konser musik lokal maupun internasional di Indonesia. Project ini dikembangkan untuk memenuhi tugas perkuliahan **Bab 9 – NestJS Dasar + Struktur MVC** dengan menghubungkan frontend React + Vite ke backend REST API NestJS.
+Konserin adalah aplikasi web untuk melihat dan mengelola jadwal konser musik lokal maupun internasional di Indonesia. Frontend menggunakan React dan Vite, sedangkan backend menyediakan REST API dengan NestJS. Data konser disimpan secara permanen di PostgreSQL menggunakan Prisma ORM.
 
-## Fitur Utama
+## Fitur
 
-- **Jadwal Konser Dinamis:** Mengambil data dari REST API NestJS (`GET /concerts`), lengkap dengan ringkasan statistik, pencarian konser, filter kategori (`Lokal` / `Internasional`), filter status tiket, serta pengurutan berdasarkan tanggal/harga.
-- **Tambah Konser (`POST /concerts`):** Menambahkan jadwal konser baru dengan validasi input DTO.
-- **Kelola Konser (`PATCH /concerts/:id` & `DELETE /concerts/:id`):** Mengubah detail konser dan menghapus konser dengan dialog konfirmasi terlebih dahulu.
-- **Error Handling & Validasi:** Menggunakan `ValidationPipe` global (`class-validator`), `NotFoundException` (`404`), dan `ConflictException` (`409`).
+- Melihat dan mencari jadwal konser, dengan filter kategori dan status tiket.
+- Menambah, mengubah, dan menghapus data konser melalui REST API.
+- Validasi data dan penanganan data konser duplikat.
+- Menyimpan data di PostgreSQL sehingga tetap tersedia setelah backend dimulai ulang.
 
-## Teknologi yang Digunakan
+## Teknologi
 
-### Frontend (`konserin-frontend/`)
-- React.js (`^19.3.1`)
-- Vite (`^8.3.4`)
-- JavaScript (Fetch API)
-- CSS Murni
+- Frontend: React, Vite, JavaScript
+- Backend: NestJS, TypeScript
+- Database: PostgreSQL di Supabase
+- ORM: Prisma
 
-### Backend (`backend/`)
-- NestJS (`^12.0.1`)
-- TypeScript
-- `class-validator` & `class-transformer`
-- `@nestjs/mapped-types`
-- Penyimpanan data sementara menggunakan array di dalam Service (tanpa database)
+## Menjalankan di komputer lokal
 
-## Struktur Project
+### 1. Siapkan koneksi Supabase
 
-```text
-Project_Fullstack/
-├── konserin-frontend/         # Frontend React + Vite
-│   ├── src/
-│   │   ├── assets/
-│   │   ├── components/
-│   │   │   ├── ConcertCard.jsx
-│   │   │   ├── ConcertForm.jsx
-│   │   │   ├── ConcertList.jsx
-│   │   │   ├── ConcertManageSection.jsx
-│   │   │   ├── HeroSection.jsx
-│   │   │   └── Navbar.jsx
-│   │   ├── App.jsx
-│   │   └── App.css
-│   └── package.json
-│
-├── backend/                   # Backend NestJS (MVC)
-│   ├── src/
-│   │   ├── concerts/
-│   │   │   ├── dto/
-│   │   │   │   ├── create-concert.dto.ts
-│   │   │   │   └── update-concert.dto.ts
-│   │   │   ├── entities/
-│   │   │   │   └── concert.entity.ts
-│   │   │   ├── concerts.controller.ts
-│   │   │   ├── concerts.service.ts
-│   │   │   └── concerts.module.ts
-│   │   ├── app.module.ts
-│   │   └── main.ts
-│   ├── concerts.http          # File pengujian REST Client
-│   └── package.json
-│
-├── docs/
-│   └── screenshots/           # Dokumentasi screenshot setiap tahapan
-│
-├── .gitignore
-├── package.json               # Script root untuk menjalankan backend + frontend sekaligus
-└── README.md
+Buat project PostgreSQL di Supabase. Dari dashboard project, pilih **Connect → Session pooler** lalu salin connection string. Session pooler menggunakan port `5432`; gunakan password database project, bukan password akun Supabase.
+
+Buat file `backend/.env` dari contoh:
+
+```powershell
+Copy-Item backend/.env.example backend/.env
 ```
 
-## Cara Menjalankan Aplikasi
+Buka `backend/.env` dan ganti nilai `DATABASE_URL` dengan connection string Session pooler:
 
-### Opsi 1: Jalankan Sekaligus dari Root (`Project_Fullstack`)
-```bash
-npm run dev
+```env
+DATABASE_URL="postgresql://postgres.PROJECT_REF:PASSWORD@POOLER_HOST:5432/postgres?sslmode=require"
 ```
-Perintah ini menjalankan backend (`http://localhost:3000`) dan frontend (`http://localhost:5173`) secara bersamaan dalam satu terminal.
 
-### Opsi 2: Jalankan Terpisah
+Ganti seluruh nilai contoh dengan data dari Supabase. Jika password memiliki karakter khusus seperti `@`, `#`, `/`, atau spasi, URL-encode karakter tersebut. Jangan unggah `backend/.env` ke GitHub karena berisi kredensial. Backend membaca `backend/.env`; file `.env.local` dari panduan Supabase tidak digunakan otomatis oleh project ini.
 
-#### 1. Menjalankan Backend (NestJS)
-```bash
+### 2. Buat Prisma Client dan tabel database
+
+Jalankan dari folder backend:
+
+```powershell
 cd backend
 npm install
-npm run start:dev
+npm run prisma:generate
+npm run prisma:migrate
 ```
-Backend berjalan di `http://localhost:3000`.
 
-#### 2. Menjalankan Frontend (React + Vite)
-Buka terminal baru:
-```bash
-cd konserin-frontend
-npm install
+Migrasi awal berada di `backend/prisma/migrations/` dan membuat model `Concert` dari `backend/prisma/schema.prisma`.
+
+### 3. Jalankan frontend dan backend
+
+Kembali ke folder utama project:
+
+```powershell
+cd ..
 npm run dev
 ```
-Frontend berjalan di `http://localhost:5173`.
 
-## Daftar Endpoint REST API (`/concerts`)
+- Frontend: [http://localhost:5173](http://localhost:5173)
+- Backend API: [http://localhost:3000](http://localhost:3000)
+- Daftar konser: [http://localhost:3000/concerts](http://localhost:3000/concerts)
+
+## Endpoint REST API
 
 | Method | Endpoint | Fungsi |
 |---|---|---|
-| `GET` | `/concerts` | Mengambil seluruh data konser |
-| `GET` | `/concerts/:id` | Mengambil detail konser berdasarkan ID |
-| `POST` | `/concerts` | Menambahkan konser baru |
-| `PATCH` | `/concerts/:id` | Mengubah data konser berdasarkan ID |
-| `DELETE` | `/concerts/:id` | Menghapus data konser berdasarkan ID |
+| GET | `/concerts` | Mengambil semua konser |
+| GET | `/concerts/:id` | Mengambil satu konser |
+| POST | `/concerts` | Menambah konser |
+| PATCH | `/concerts/:id` | Memperbarui konser |
+| DELETE | `/concerts/:id` | Menghapus konser |
 
-## Pengujian REST Client
+Contoh request CRUD tersedia di [backend/concerts.http](backend/concerts.http).
 
-File pengujian tersedia di [`backend/concerts.http`](backend/concerts.http). Buka file tersebut di VS Code (dengan ekstensi **REST Client**) lalu klik **Send Request** pada setiap skenario untuk menguji CRUD dan error handling (`400`, `404`, `409`).
+## Model database
 
-## Dokumentasi Screenshot
+Model utama `Concert` menyimpan nama konser, artis, kategori, tanggal dan waktu, lokasi, harga tiket, jadwal penjualan, status, serta deskripsi. Prisma menangani operasi CRUD melalui `ConcertsService`; rute pada controller tetap menggunakan endpoint yang sama.
 
-### 1. Struktur Project Backend NestJS
-![Struktur Project Backend](docs/screenshots/01-struktur-backend.png)
+Untuk memeriksa data, gunakan **Table Editor** pada dashboard Supabase atau jalankan Prisma Studio dari folder backend:
 
-### 2. Pembuatan Resource Menggunakan Nest CLI (`nest g resource concerts`)
-![Generate Resource Nest CLI](docs/screenshots/02-nest-cli-resource.png)
+```powershell
+npm run prisma:studio
+```
 
-### 3. Implementasi Entity dan DTO
-![Entity dan DTO](docs/screenshots/03-entity-dto.png)
+## Screenshot 
 
-### 4. Implementasi Service dan Controller
-![Service dan Controller](docs/screenshots/04-service-controller.png)
+### Tahap 1 — Menyiapkan PostgreSQL di Supabase
 
-### 5. Validasi DTO dan `ValidationPipe` (`main.ts`)
-![Validasi DTO dan ValidationPipe](docs/screenshots/05-validation-pipe.png)
 
-### 6. Pengujian `GET`, `POST`, `PATCH`, dan `DELETE` melalui POSTMAN
-- **GET Konser**
-  ![Pengujian GET](docs/screenshots/06a-rest-get.png)
-- **POST Tambah Konser**
-  ![Pengujian POST](docs/screenshots/06b-rest-post.png)
-- **PATCH Ubah Konser**
-  ![Pengujian PATCH](docs/screenshots/06c-rest-patch.png)
-- **DELETE Hapus Konser**
-  ![Pengujian DELETE](docs/screenshots/06d-rest-delete.png)
+**File:** `docs/screenshots/10-01-supabase-database.png`
 
-### 7. Pengujian Error Handling (`400`, `404`, `409`)
-- **400 Bad Request (Validasi DTO)**
-  ![Error 400 Bad Request](docs/screenshots/07a-error-400.png)
-- **404 Not Found (`NotFoundException`)**
-  ![Error 404 Not Found](docs/screenshots/07b-error-404.png)
-- **409 Conflict (`ConflictException`)**
-  ![Error 409 Conflict](docs/screenshots/07c-error-409.png)
+![Screenshot tahap 1 - Database Supabase](docs/screenshots/10-01-supabase-database.png)
 
-### 8. Hasil Integrasi Frontend dengan Backend
-![Integrasi Frontend Backend](docs/screenshots/08-integrasi-frontend.png)
+### Tahap 2 — Membuat model Prisma
 
-### 9. Bukti Fitur Tambah, Ubah, dan Hapus Data Konser
-![Fitur CRUD Frontend](docs/screenshots/09-crud-frontend.png)
+
+**File:** `docs/screenshots/10-02-prisma-schema.png`
+
+![Screenshot tahap 2 - Schema Prisma](docs/screenshots/10-02-prisma-schema.png)
+
+### Tahap 3 — Menjalankan migrasi awal
+
+**File:** `docs/screenshots/10-03-migration-table.png`
+
+![Screenshot tahap 3 - Migrasi dan tabel Concert](docs/screenshots/10-03-migration-table.png)
+
+### Tahap 4 — Menghubungkan API ke Prisma
+
+
+**File:** `docs/screenshots/10-04-prisma-service.png`
+
+![Screenshot tahap 4 - Integrasi PrismaService](docs/screenshots/10-04-prisma-service.png)
+
+### Tahap 5 — Membuktikan operasi CRUD
+
+
+- `docs/screenshots/10-05a-crud-create-read.png` — POST dan GET.
+- `docs/screenshots/10-05b-crud-update-delete.png` — PATCH dan DELETE.
+
+![Screenshot tahap 5a - POST dan GET](docs/screenshots/10-05a-crud-create-read.png)
+
+![Screenshot tahap 5b - PATCH dan DELETE](docs/screenshots/10-05b-crud-update-delete.png)
+
+### Tahap 6 — Membuktikan data tetap tersimpan
+
+
+**File:** `docs/screenshots/10-06-persistence-after-restart.png`
+
+![Screenshot tahap 6 - Data tetap ada setelah restart](docs/screenshots/10-06-persistence-after-restart.png)
+
+### Tahap 7 — Tampilan aplikasi di desktop
+
+
+**File:** `docs/screenshots/10-07-desktop.png`
+
+![Screenshot tahap 7 - Tampilan desktop](docs/screenshots/10-07-desktop.png)
+

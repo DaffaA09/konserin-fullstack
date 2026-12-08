@@ -3,68 +3,59 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { CreateConcertDto } from './dto/create-concert.dto.js';
 import { UpdateConcertDto } from './dto/update-concert.dto.js';
 import { Concert } from './entities/concert.entity.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
 export class ConcertsService {
-  private concerts: Concert[] = [
-    {
-      id: 1,
-      name: 'Semesta Berpesta',
-      artist: 'Tulus',
-      category: 'Lokal',
-      date: '2026-11-21',
-      time: '19:00',
-      location: 'Stadion Madya, Jakarta',
-      ticketPrice: 250000,
-      preSale: '2026-10-28',
-      generalSale: '2026-11-01',
-      status: 'Tersedia',
-      description:
-        'Malam musik bersama Tulus dengan lagu-lagu pilihan dari berbagai album.',
-    },
-    {
-      id: 2,
-      name: 'The Eras Night',
-      artist: 'Taylor Swift',
-      category: 'Internasional',
-      date: '2026-12-12',
-      time: '20:00',
-      location: 'Jakarta International Stadium, Jakarta',
-      ticketPrice: 900000,
-      preSale: '2026-11-05',
-      generalSale: '2026-11-10',
-      status: 'Segera hadir',
-      description: 'Perayaan lagu-lagu hits dari berbagai era musik Taylor Swift.',
-    },
-    {
-      id: 3,
-      name: 'BABYMONSTER WORLD TOUR [CHOOM]',
-      artist: 'BABYMONSTER',
-      category: 'Internasional',
-      date: '2026-12-17',
-      time: '18:30',
-      location: 'Indonesia Arena, Jakarta Pusat, Indonesia',
-      ticketPrice: 1100000,
-      preSale: '2026-11-17',
-      generalSale: '2026-11-25',
-      status: 'Segera hadir',
-      description: 'Konser BABYMONSTER WORLD TOUR [CHOOM] IN JAKARTA.',
-    },
-  ];
+  constructor(private readonly prisma: PrismaService) {}
 
-  private nextId = 4;
+  private toConcert(record: {
+    id: number;
+    name: string;
+    artist: string;
+    category: string;
+    date: string;
+    time: string | null;
+    location: string;
+    ticketPrice: number;
+    preSale: string | null;
+    generalSale: string | null;
+    status: string;
+    description: string | null;
+  }): Concert {
+    return {
+      id: record.id,
+      name: record.name,
+      artist: record.artist,
+      category: record.category,
+      date: record.date,
+      location: record.location,
+      ticketPrice: record.ticketPrice,
+      status: record.status,
+      ...(record.time !== null && { time: record.time }),
+      ...(record.preSale !== null && { preSale: record.preSale }),
+      ...(record.generalSale !== null && { generalSale: record.generalSale }),
+      ...(record.description !== null && { description: record.description }),
+    };
+  }
 
-  private ensureNoDuplicate(name: string, date: string, ignoreId?: number) {
-    const normalizedName = name.trim().toLowerCase();
-    const duplicate = this.concerts.find(
-      (concert) =>
-        concert.id !== ignoreId &&
-        concert.name.trim().toLowerCase() === normalizedName &&
-        concert.date === date,
-    );
+  private async ensureNoDuplicate(
+    name: string,
+    date: string,
+    ignoreId?: number,
+  ) {
+    const duplicate = await this.prisma.concert.findFirst({
+      where: {
+        name: { equals: name.trim(), mode: 'insensitive' },
+        date,
+        ...(ignoreId !== undefined && { id: { not: ignoreId } }),
+      },
+      select: { id: true },
+    });
 
     if (duplicate) {
       throw new ConflictException(
@@ -73,62 +64,91 @@ export class ConcertsService {
     }
   }
 
-  create(createConcertDto: CreateConcertDto): Concert {
-    this.ensureNoDuplicate(createConcertDto.name, createConcertDto.date);
-
-    const newConcert: Concert = {
-      id: this.nextId++,
-      ...createConcertDto,
-    };
-
-    this.concerts.push(newConcert);
-    return newConcert;
+  private handlePrismaError(error: unknown): never {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      throw new ConflictException(
+        'Konser dengan nama dan tanggal tersebut sudah terdaftar',
+      );
+    }
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2025'
+    ) {
+      throw new NotFoundException('Konser tidak ditemukan');
+    }
+    throw error;
   }
 
-  findAll(): Concert[] {
-    return this.concerts;
+  async create(createConcertDto: CreateConcertDto): Promise<Concert> {
+    await this.ensureNoDuplicate(createConcertDto.name, createConcertDto.date);
+    try {
+      const concert = await this.prisma.concert.create({
+        data: createConcertDto,
+      });
+      return this.toConcert(concert);
+    } catch (error) {
+      return this.handlePrismaError(error);
+    }
   }
 
-  findOne(id: number): Concert {
-    const concert = this.concerts.find((item) => item.id === id);
+  async findAll(): Promise<Concert[]> {
+    const concerts = await this.prisma.concert.findMany({
+      orderBy: [{ date: 'asc' }, { id: 'asc' }],
+    });
+    return concerts.map((concert) => this.toConcert(concert));
+  }
+
+  async findOne(id: number): Promise<Concert> {
+    const concert = await this.prisma.concert.findUnique({ where: { id } });
     if (!concert) {
       throw new NotFoundException(`Konser dengan ID ${id} tidak ditemukan`);
     }
-    return concert;
+    return this.toConcert(concert);
   }
 
-  update(id: number, updateConcertDto: UpdateConcertDto): Concert {
-    const index = this.concerts.findIndex((item) => item.id === id);
-    if (index === -1) {
+  async update(
+    id: number,
+    updateConcertDto: UpdateConcertDto,
+  ): Promise<Concert> {
+    const current = await this.prisma.concert.findUnique({ where: { id } });
+    if (!current) {
       throw new NotFoundException(`Konser dengan ID ${id} tidak ditemukan`);
     }
 
-    const current = this.concerts[index];
     const nextName = updateConcertDto.name ?? current.name;
     const nextDate = updateConcertDto.date ?? current.date;
+    await this.ensureNoDuplicate(nextName, nextDate, id);
 
-    this.ensureNoDuplicate(nextName, nextDate, id);
-
-    const updatedConcert: Concert = {
-      ...current,
-      ...updateConcertDto,
-      id,
-    };
-
-    this.concerts[index] = updatedConcert;
-    return updatedConcert;
+    try {
+      const concert = await this.prisma.concert.update({
+        where: { id },
+        data: updateConcertDto,
+      });
+      return this.toConcert(concert);
+    } catch (error) {
+      return this.handlePrismaError(error);
+    }
   }
 
-  remove(id: number): { message: string; data: Concert } {
-    const index = this.concerts.findIndex((item) => item.id === id);
-    if (index === -1) {
-      throw new NotFoundException(`Konser dengan ID ${id} tidak ditemukan`);
+  async remove(id: number): Promise<{ message: string; data: Concert }> {
+    try {
+      const concert = await this.prisma.concert.delete({ where: { id } });
+      const data = this.toConcert(concert);
+      return {
+        message: `Konser "${data.name}" berhasil dihapus`,
+        data,
+      };
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        throw new NotFoundException(`Konser dengan ID ${id} tidak ditemukan`);
+      }
+      throw error;
     }
-
-    const [deleted] = this.concerts.splice(index, 1);
-    return {
-      message: `Konser "${deleted.name}" berhasil dihapus`,
-      data: deleted,
-    };
   }
 }
