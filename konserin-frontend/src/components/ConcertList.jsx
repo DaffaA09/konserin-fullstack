@@ -1,10 +1,17 @@
-import ConcertCard from './ConcertCard'
+import { useState, useSyncExternalStore } from "react";
+import ConcertCard from "./ConcertCard";
 
+const compactSearch = window.matchMedia("(max-width: 399px)");
+function subscribeToWidth(callback) {
+  compactSearch.addEventListener("change", callback);
+  return () => compactSearch.removeEventListener("change", callback);
+}
 function ConcertList({
   konser,
   totalKonser,
-  loading,
+  state,
   searchQuery,
+  onSearchChange,
   categoryFilter,
   statusFilter,
   sortBy,
@@ -13,35 +20,107 @@ function ConcertList({
   onSortChange,
   onResetFilters,
 }) {
+  const compact = useSyncExternalStore(
+    subscribeToWidth,
+    () => compactSearch.matches,
+  );
+  const [today] = useState(() =>
+    new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" }),
+  );
+  const featured = konser
+    .filter((item) => item.status === "Tersedia" && item.date >= today)
+    .slice(0, 3);
   const hasActiveFilter =
-    Boolean(searchQuery) || categoryFilter !== 'Semua' || statusFilter !== 'Semua'
+    Boolean(searchQuery) ||
+    categoryFilter !== "Semua" ||
+    statusFilter !== "Semua";
 
   return (
     <section className="concert-section" id="konser">
       <div className="section-heading">
         <div>
           <p className="eyebrow">JADWAL PILIHAN</p>
-          <h2>Konser mendatang</h2>
+          <h2>{searchQuery ? "Hasil pencarian" : "Daftar Konser"}</h2>
         </div>
         <div className="section-meta">
           {hasActiveFilter && (
-            <button type="button" className="reset-search" onClick={onResetFilters}>
+            <button
+              type="button"
+              className="reset-search"
+              onClick={onResetFilters}
+            >
               Reset filter
             </button>
           )}
           <span className="count">
-            {hasActiveFilter ? `${konser.length} dari ${totalKonser} konser` : `${konser.length} konser`}
+            {hasActiveFilter
+              ? `${konser.length} dari ${totalKonser} konser`
+              : `${konser.length} konser`}
           </span>
         </div>
       </div>
 
+      <form
+        className="concert-search"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          document.getElementById("konser").scrollIntoView();
+        }}
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" />
+        </svg>
+        <input
+          aria-label="Cari konser"
+          enterKeyHint="search"
+          maxLength={120}
+          placeholder={
+            compact
+              ? "Konser, artis, atau kota"
+              : "Cari konser, artis, atau lokasi favoritmu..."
+          }
+          value={searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            className="feedback-close"
+            aria-label="Hapus pencarian"
+            onClick={() => onSearchChange("")}
+          >
+            ×
+          </button>
+        )}
+        <button className="submit-button">Cari</button>
+      </form>
+      {!state && !hasActiveFilter && featured.length > 0 && (
+        <aside className="featured">
+          <b>Konser pilihan</b>
+          {featured.map((item) => (
+            <a key={item.id} href={"#show-" + item.id}>
+              {item.name}
+            </a>
+          ))}
+        </aside>
+      )}
       <div className="filter-bar">
         <div className="filter-pills" role="group" aria-label="Filter kategori">
-          {['Semua', 'Lokal', 'Internasional'].map((category) => (
+          {["Semua", "Lokal", "Internasional"].map((category) => (
             <button
               key={category}
               type="button"
-              className={`filter-pill ${categoryFilter === category ? 'active' : ''}`}
+              className={`filter-pill ${categoryFilter === category ? "active" : ""}`}
               onClick={() => onCategoryChange(category)}
             >
               {category}
@@ -74,21 +153,23 @@ function ConcertList({
         </div>
       </div>
 
-      {loading ? (
-        <p className="empty-state">Memuat jadwal konser...</p>
+      {state ? (
+        state
       ) : konser.length === 0 ? (
         <p className="empty-state">
           {hasActiveFilter
-            ? 'Tidak ada konser yang sesuai dengan pencarian atau filter yang dipilih.'
-            : 'Belum ada data konser'}
+            ? "Konser yang kamu cari belum ditemukan. Coba gunakan kata kunci atau filter lain."
+            : "Belum ada data konser"}
         </p>
       ) : (
         <div className="concert-grid">
-          {konser.map((item) => <ConcertCard key={item.id} konser={item} />)}
+          {konser.map((item) => (
+            <ConcertCard key={item.id} konser={item} />
+          ))}
         </div>
       )}
     </section>
-  )
+  );
 }
 
-export default ConcertList
+export default ConcertList;

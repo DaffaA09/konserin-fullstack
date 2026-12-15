@@ -23,6 +23,23 @@ model Concert {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  venue     String?
+  posterUrl String?
+  ticketUrl String?
+  ownerId   Int?
+  owner     User?   @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+
   @@unique([name, date])
+  @@index([ownerId])
   @@index([date])
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  name         String
+  email        String    @unique
+  passwordHash String
+  concerts     Concert[]
+
+  @@map("users")
 }

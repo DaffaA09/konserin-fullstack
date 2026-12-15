@@ -23,6 +23,17 @@ describe('AppController (e2e)', () => {
       .expect('Hello World!');
   });
 
+  it('menolak akses privat tanpa JWT valid', async () => {
+    const api = request(app.getHttpServer());
+    await api.post('/concerts').send({}).expect(401);
+    await api.get('/concerts/mine').expect(401);
+    await api
+      .patch('/concerts/1')
+      .set('Authorization', 'Bearer invalid')
+      .expect(401);
+    await api.delete('/concerts/1').expect(401);
+  });
+
   afterEach(async () => {
     await app.close();
   });

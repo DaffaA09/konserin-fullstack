@@ -1,0 +1,15 @@
+BEGIN;
+CREATE TABLE "users" (
+ "id" SERIAL PRIMARY KEY,
+ "name" TEXT NOT NULL,
+ "email" TEXT NOT NULL UNIQUE,
+ "passwordHash" TEXT NOT NULL
+);
+ALTER TABLE "users" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Concert"
+ ADD COLUMN "venue" TEXT,
+ ADD COLUMN "posterUrl" TEXT,
+ ADD COLUMN "ticketUrl" TEXT,
+ ADD COLUMN "ownerId" INTEGER REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+CREATE INDEX "Concert_ownerId_idx" ON "Concert"("ownerId");
+COMMIT;

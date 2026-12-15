@@ -1,5 +1,22 @@
 @baseUrl = http://localhost:3000
 
+### Gunakan email dan kata sandi akun uji dari environment lokal
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"email":"{{$processEnv TEST_EMAIL}}","password":"{{$processEnv TEST_PASSWORD}}"}
+
+### Pencarian publik
+GET {{baseUrl}}/concerts?search=jakarta
+
+### Konser saya
+GET {{baseUrl}}/concerts/mine
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Tanpa token (401)
+POST {{baseUrl}}/concerts
+
 ### 1. GET semua konser
 GET {{baseUrl}}/concerts
 
@@ -8,6 +25,7 @@ GET {{baseUrl}}/concerts/1
 
 ### 3. POST tambah konser baru (Valid)
 POST {{baseUrl}}/concerts
+Authorization: Bearer {{login.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -26,6 +44,7 @@ Content-Type: application/json
 
 ### 4. PATCH ubah konser (ID 4)
 PATCH {{baseUrl}}/concerts/4
+Authorization: Bearer {{login.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -35,9 +54,11 @@ Content-Type: application/json
 
 ### 5. DELETE hapus konser (ID 4)
 DELETE {{baseUrl}}/concerts/4
+Authorization: Bearer {{login.response.body.$.accessToken}}
 
 ### 6. [Error Test] Input tidak valid (400 Bad Request)
 POST {{baseUrl}}/concerts
+Authorization: Bearer {{login.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -52,6 +73,7 @@ Content-Type: application/json
 
 ### 7. [Error Test] Data duplikat nama dan tanggal (409 Conflict)
 POST {{baseUrl}}/concerts
+Authorization: Bearer {{login.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -69,6 +91,7 @@ GET {{baseUrl}}/concerts/999
 
 ### 9. [Error Test] PATCH ID tidak ditemukan (404 Not Found)
 PATCH {{baseUrl}}/concerts/999
+Authorization: Bearer {{login.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
@@ -77,4 +100,5 @@ Content-Type: application/json
 
 ### 10. [Error Test] DELETE ID tidak ditemukan (404 Not Found)
 DELETE {{baseUrl}}/concerts/999
+Authorization: Bearer {{login.response.body.$.accessToken}}
 

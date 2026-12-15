@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -26,9 +27,15 @@ export class ConcertsService {
     generalSale: string | null;
     status: string;
     description: string | null;
+    venue: string | null;
+    posterUrl: string | null;
+    ticketUrl: string | null;
   }): Concert {
     return {
       id: record.id,
+      venue: record.venue ?? undefined,
+      posterUrl: record.posterUrl ?? undefined,
+      ticketUrl: record.ticketUrl ?? undefined,
       name: record.name,
       artist: record.artist,
       category: record.category,
@@ -82,11 +89,14 @@ export class ConcertsService {
     throw error;
   }
 
-  async create(createConcertDto: CreateConcertDto): Promise<Concert> {
+  async create(
+    createConcertDto: CreateConcertDto,
+    ownerId: number,
+  ): Promise<Concert> {
     await this.ensureNoDuplicate(createConcertDto.name, createConcertDto.date);
     try {
       const concert = await this.prisma.concert.create({
-        data: createConcertDto,
+        data: Object.assign({}, createConcertDto, { ownerId }),
       });
       return this.toConcert(concert);
     } catch (error) {
@@ -94,8 +104,21 @@ export class ConcertsService {
     }
   }
 
-  async findAll(): Promise<Concert[]> {
+  async findAll(search?: string, ownerId?: number): Promise<Concert[]> {
     const concerts = await this.prisma.concert.findMany({
+      where: {
+        ownerId,
+        ...(search && {
+          OR: ['name', 'artist', 'location', 'venue', 'description'].map(
+            (field) => ({
+              [field]: {
+                contains: search.replace(/[\\%_]/g, '\\$&'),
+                mode: 'insensitive',
+              },
+            }),
+          ),
+        }),
+      },
       orderBy: [{ date: 'asc' }, { id: 'asc' }],
     });
     return concerts.map((concert) => this.toConcert(concert));
@@ -112,19 +135,22 @@ export class ConcertsService {
   async update(
     id: number,
     updateConcertDto: UpdateConcertDto,
+    ownerId: number,
   ): Promise<Concert> {
     const current = await this.prisma.concert.findUnique({ where: { id } });
     if (!current) {
       throw new NotFoundException(`Konser dengan ID ${id} tidak ditemukan`);
     }
 
+    if (current.ownerId !== ownerId)
+      throw new ForbiddenException('Konser ini bukan milikmu');
     const nextName = updateConcertDto.name ?? current.name;
     const nextDate = updateConcertDto.date ?? current.date;
     await this.ensureNoDuplicate(nextName, nextDate, id);
 
     try {
       const concert = await this.prisma.concert.update({
-        where: { id },
+        where: { id, ownerId },
         data: updateConcertDto,
       });
       return this.toConcert(concert);
@@ -133,9 +159,17 @@ export class ConcertsService {
     }
   }
 
-  async remove(id: number): Promise<{ message: string; data: Concert }> {
+  async remove(
+    id: number,
+    ownerId: number,
+  ): Promise<{ message: string; data: Concert }> {
     try {
-      const concert = await this.prisma.concert.delete({ where: { id } });
+      const current = await this.prisma.concert.findUnique({ where: { id } });
+      if (current && current.ownerId !== ownerId)
+        throw new ForbiddenException('Konser ini bukan milikmu');
+      const concert = await this.prisma.concert.delete({
+        where: { id, ownerId },
+      });
       const data = this.toConcert(concert);
       return {
         message: `Konser "${data.name}" berhasil dihapus`,
