@@ -6,6 +6,7 @@ dist/
 dist-ssr/
 *.tsbuildinfo
 *.local
+.vercel/
 
 # Environment variables
 .env
@@ -25,6 +26,10 @@ Tugas-13-Konserin.docx
 Petunjuk-Tugas-13.txt
 Tugas-13-Konserin.pdf
 Tugas13_*_Konserin.pdf
+Tugas-14-Konserin.*
+Petunjuk-Tugas-14.*
+Tugas14_*_Konserin.pdf
+docs/bukti-tugas-14/
 ~$*.docx
 
 # AI agent generated skill files (from Nest CLI)

@@ -15,8 +15,12 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
+    it('menampilkan status dan alamat katalog publik', () => {
+      expect(appController.status()).toEqual({
+        service: 'Konserin API',
+        status: 'ok',
+        concerts: '/concerts',
+      });
     });
   });
 });

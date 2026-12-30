@@ -3,24 +3,58 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
+import { configureApp } from '../src/configure-app.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { vi } from 'vitest';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
 
-  beforeEach(async () => {
+  const origin = 'https://konserin.example.org';
+  beforeAll(async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('FRONTEND_URL', origin);
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(PrismaService)
+      .useValue({})
+      .compile();
 
     app = moduleFixture.createNestApplication();
+    configureApp(app);
     await app.init();
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+  it('mengizinkan preflight untuk permintaan AI dari frontend', async () => {
+    await request(app.getHttpServer())
+      .options('/api/ai/concert-assistant')
+      .set('Origin', origin)
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'authorization,content-type')
+      .expect(204)
+      .expect('Access-Control-Allow-Origin', origin)
+      .expect('Access-Control-Allow-Headers', /Authorization/i)
+      .expect('Access-Control-Allow-Methods', /POST/);
+  });
+
+  it.each(['http://localhost:5173', origin + '.invalid'])(
+    'tidak memberi izin CORS produksi kepada %s',
+    async (untrusted) => {
+      const res = await request(app.getHttpServer())
+        .get('/health')
+        .set('Origin', untrusted)
+        .expect(200);
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+    },
+  );
+
+  it.each(['/', '/health'])('menampilkan status layanan di %s', (path) => {
+    return request(app.getHttpServer()).get(path).expect(200, {
+      service: 'Konserin API',
+      status: 'ok',
+      concerts: '/concerts',
+    });
   });
 
   it('menolak akses privat tanpa JWT valid', async () => {
@@ -34,7 +68,8 @@ describe('AppController (e2e)', () => {
     await api.delete('/concerts/1').expect(401);
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
+    vi.unstubAllEnvs();
     await app.close();
   });
 });

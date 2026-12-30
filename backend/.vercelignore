@@ -1,0 +1,11 @@
+.env*
+.agents
+.claude
+AGENTS.md
+CLAUDE.md
+node_modules/
+dist
+*.tsbuildinfo
+*.http
+*.log
+coverage/

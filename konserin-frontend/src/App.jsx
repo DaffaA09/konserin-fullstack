@@ -10,7 +10,8 @@ import PasswordRecovery from "./components/PasswordRecovery";
 import "./App.css";
 
 const concerts = (
-  import.meta.env.VITE_API_URL || "http://localhost:3000/concerts"
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? "http://localhost:3000/concerts" : "/concerts")
 ).replace(/\/$/, "");
 const api = concerts.replace(/\/concerts$/, "");
 const auth = api + "/auth/";

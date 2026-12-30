@@ -1,6 +1,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
+import { frontendUrl } from '../frontend-url.js';
 import {
   FileMailTransport,
   InMemoryMailTransport,
@@ -49,20 +50,8 @@ export function resetMailOptions(): MailModuleOptions {
 }
 
 export function resetPage() {
-  const local = process.env.NODE_ENV !== 'production';
-  const origin =
-    process.env.FRONTEND_URL || (local ? 'http://localhost:5173' : '');
-  if (!URL.canParse(origin)) return null;
-  const url = new URL(origin);
-  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-  if (
-    url.username ||
-    url.password ||
-    (url.protocol !== 'https:' &&
-      !(local && loopback && url.protocol === 'http:'))
-  )
-    return null;
-  url.search = '';
+  const url = frontendUrl();
+  if (!url) return null;
   url.hash = 'reset-password';
   return url;
 }
