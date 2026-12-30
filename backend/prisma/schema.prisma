@@ -29,17 +29,25 @@ model Concert {
   ownerId   Int?
   owner     User?   @relation(fields: [ownerId], references: [id], onDelete: SetNull)
 
-  @@unique([name, date])
+  // Zero is the public catalogue. Guest drafts use the temporary user's ID.
+  guestScope Int @default(0)
+
+  @@unique([name, date, guestScope])
   @@index([ownerId])
   @@index([date])
 }
 
 model User {
-  id           Int       @id @default(autoincrement())
-  name         String
-  email        String    @unique
-  passwordHash String
-  concerts     Concert[]
+  id             Int       @id @default(autoincrement())
+  name           String
+  email          String    @unique
+  passwordHash   String
+  resetTokenHash String?   @unique
+  resetExpiresAt DateTime?
+  sessionVersion Int       @default(0)
+  guestExpiresAt DateTime?
+  concerts       Concert[]
 
+  @@index([guestExpiresAt])
   @@map("users")
 }

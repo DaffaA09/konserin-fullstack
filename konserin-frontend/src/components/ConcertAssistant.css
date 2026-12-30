@@ -1,0 +1,183 @@
+.assistant {
+  padding: 32px 0 56px;
+}
+.assistant-banner {
+  padding: clamp(24px, 4vw, 48px) clamp(22px, 4vw, 48px) 68px;
+  border-radius: 20px;
+  background:
+    linear-gradient(100deg, #1b1321fa, #281522cb 50%, #2e14243b),
+    url("../assets/concert-hero-bg.jpg") center 56% / cover;
+  color: white;
+}
+.assistant-banner .eyebrow,
+.assistant-actions .submit-button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.assistant-banner .eyebrow {
+  color: #ff9a8b;
+}
+.assistant-banner h1 {
+  font-size: clamp(31px, 4vw, 50px);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  margin: 0;
+}
+.assistant-banner h1 span {
+  color: #ff8069;
+}
+.assistant-banner p:last-child {
+  margin: 12px 0 0;
+  color: #f6eef5;
+  max-width: 55ch;
+  line-height: 1.55;
+}
+.assistant-prompt,
+.assistant-preview {
+  margin: 20px clamp(12px, 3vw, 36px) 0;
+  background: white;
+  border: 1px solid #e9e5e8;
+  border-radius: 16px;
+  padding: clamp(18px, 3vw, 30px);
+  box-shadow: 0 8px 24px #32233408;
+}
+.assistant-prompt {
+  margin-top: -36px;
+}
+.assistant-prompt > label {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 12px;
+  font-size: 18px;
+  letter-spacing: -0.3px;
+}
+.assistant-prompt textarea {
+  display: block;
+  padding: 14px;
+  border-radius: 10px;
+  line-height: 1.55;
+  min-height: 90px;
+}
+.assistant :is(input, select, textarea):focus {
+  outline: 2px solid #c94232;
+  outline-offset: 1px;
+}
+.assistant-examples,
+.assistant-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.assistant-examples {
+  margin: 12px 0 22px;
+}
+.assistant-examples .filter-pill {
+  min-height: 34px;
+  background: #faf9f7;
+  font-weight: 600;
+}
+.assistant-examples .filter-pill:hover,
+.assistant-actions .cancel-button:hover {
+  color: #a83324;
+  border-color: #efb5a9;
+  background: #fff0eb;
+}
+.assistant-examples span {
+  margin-left: auto;
+  color: #706b76;
+  font-size: 13px;
+}
+.assistant-actions .cancel-button {
+  font-size: 14px;
+  border-radius: 9px;
+}
+.assistant-actions .nav-tab {
+  margin-left: auto;
+}
+.assistant-prompt > p,
+.assistant-preview p,
+.assistant-results .section-heading p,
+.assistant-results .empty-state p {
+  color: #625e6b;
+  font-size: 14px;
+  margin: 10px 0 0;
+  line-height: 1.5;
+}
+.assistant-prompt .feedback {
+  margin-bottom: 0;
+}
+.assistant-actions button:disabled {
+  cursor: not-allowed;
+}
+.assistant-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #ffffff66;
+  border-top-color: white;
+  animation: assistant-spin 0.7s linear infinite;
+}
+@keyframes assistant-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.assistant-back {
+  margin-top: 24px;
+}
+.assistant-anchor {
+  outline: none;
+  scroll-margin-top: 20px;
+}
+.assistant-preview h2,
+.assistant-results h2 {
+  font-size: 24px;
+}
+.assistant-results {
+  margin-top: 36px;
+}
+.assistant-results .section-heading {
+  gap: 12px;
+}
+.assistant-results .action-button {
+  flex-shrink: 0;
+}
+.assistant-results .section-heading > div {
+  min-width: 0;
+}
+.assistant-results .empty-state h3 {
+  color: #393542;
+  margin: 0;
+}
+@media (min-width: 850px) {
+  .concert-form.assistant-preview {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .assistant {
+    padding: 18px 0 32px;
+  }
+  .assistant-banner {
+    border-radius: 16px 16px 0 0;
+    padding: 26px 18px;
+  }
+  .assistant-banner p:last-child {
+    font-size: 14px;
+  }
+  .assistant-prompt,
+  .assistant-preview {
+    margin-inline: 0;
+    padding: 16px;
+  }
+  .assistant-prompt {
+    margin-top: 0;
+    border-radius: 0 0 16px 16px;
+  }
+  .assistant-actions .submit-button {
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+}

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 export default function Navbar({ page, go, session, logout }) {
   const [open, setOpen] = useState(false);
+  const logoutDialog = useRef(null);
   const current = page.startsWith("show-") ? "konser" : page;
 
   function sectionLink(to, label) {
@@ -42,7 +43,7 @@ export default function Navbar({ page, go, session, logout }) {
     <header
       className="navbar"
       onKeyDown={(e) => {
-        if (e.key === "Escape") setOpen(false);
+        if (e.key === "Escape" && !logoutDialog.current?.open) setOpen(false);
       }}
     >
       {link(
@@ -66,6 +67,7 @@ export default function Navbar({ page, go, session, logout }) {
           <div className="nav-sections">
             {sectionLink("beranda", "Beranda")}
             {sectionLink("konser", "Daftar Konser")}
+            {sectionLink("asisten", "Asisten AI")}
             {session && sectionLink("kelola", "Konser Saya")}
           </div>
           {link("tambah", "+ Tambah Konser", "nav-add")}
@@ -75,23 +77,68 @@ export default function Navbar({ page, go, session, logout }) {
             <>
               <strong className="profile">{session.name}</strong>
               <button
-                className="nav-tab"
-                onClick={() => {
-                  setOpen(false);
-                  logout();
-                }}
+                className="submit-button"
+                aria-haspopup="dialog"
+                onClick={() => logoutDialog.current.showModal()}
               >
                 Logout
               </button>
             </>
           ) : (
             <>
+              {["beranda", "konser"].includes(page) && link("tamu", "Tamu")}
               {link("login", "Login", "submit-button")}
               {link("daftar", "Daftar", "cancel-button")}
             </>
           )}
         </div>
       </div>
+      {session && (
+        <dialog
+          ref={logoutDialog}
+          className="account-dialog"
+          aria-labelledby="logout-title"
+          aria-describedby="logout-message"
+        >
+          <svg
+            width="44"
+            height="44"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M10 12h11m-5-5 5 5-5 5" />
+          </svg>
+          <h2 id="logout-title">Yakin ingin logout?</h2>
+          <p id="logout-message">
+            {session.isGuest
+              ? "Setelah logout, kamu tidak bisa membuka kembali konser yang dibuat dalam sesi tamu ini."
+              : "Kamu perlu login lagi untuk menambah atau mengelola konser."}
+          </p>
+          <div>
+            <button
+              className="cancel-button"
+              onClick={() => logoutDialog.current.close()}
+            >
+              Batal
+            </button>
+            <button
+              className="submit-button"
+              onClick={() => {
+                logoutDialog.current.close();
+                setOpen(false);
+                logout();
+              }}
+            >
+              Ya, logout
+            </button>
+          </div>
+        </dialog>
+      )}
     </header>
   );
 }

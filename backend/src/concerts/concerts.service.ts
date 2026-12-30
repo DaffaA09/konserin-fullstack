@@ -53,12 +53,14 @@ export class ConcertsService {
   private async ensureNoDuplicate(
     name: string,
     date: string,
+    guestScope: number,
     ignoreId?: number,
   ) {
     const duplicate = await this.prisma.concert.findFirst({
       where: {
         name: { equals: name.trim(), mode: 'insensitive' },
         date,
+        guestScope,
         ...(ignoreId !== undefined && { id: { not: ignoreId } }),
       },
       select: { id: true },
@@ -92,11 +94,16 @@ export class ConcertsService {
   async create(
     createConcertDto: CreateConcertDto,
     ownerId: number,
+    guestScope = 0,
   ): Promise<Concert> {
-    await this.ensureNoDuplicate(createConcertDto.name, createConcertDto.date);
+    await this.ensureNoDuplicate(
+      createConcertDto.name,
+      createConcertDto.date,
+      guestScope,
+    );
     try {
       const concert = await this.prisma.concert.create({
-        data: Object.assign({}, createConcertDto, { ownerId }),
+        data: Object.assign({}, createConcertDto, { ownerId, guestScope }),
       });
       return this.toConcert(concert);
     } catch (error) {
@@ -104,10 +111,15 @@ export class ConcertsService {
     }
   }
 
-  async findAll(search?: string, ownerId?: number): Promise<Concert[]> {
+  async findAll(
+    search?: string,
+    ownerId?: number,
+    guestScope = 0,
+  ): Promise<Concert[]> {
     const concerts = await this.prisma.concert.findMany({
       where: {
         ownerId,
+        guestScope: guestScope ? { in: [0, guestScope] } : 0,
         ...(search && {
           OR: ['name', 'artist', 'location', 'venue', 'description'].map(
             (field) => ({
@@ -124,8 +136,10 @@ export class ConcertsService {
     return concerts.map((concert) => this.toConcert(concert));
   }
 
-  async findOne(id: number): Promise<Concert> {
-    const concert = await this.prisma.concert.findUnique({ where: { id } });
+  async findOne(id: number, guestScope = 0): Promise<Concert> {
+    const concert = await this.prisma.concert.findUnique({
+      where: { id, guestScope: guestScope ? { in: [0, guestScope] } : 0 },
+    });
     if (!concert) {
       throw new NotFoundException(`Konser dengan ID ${id} tidak ditemukan`);
     }
@@ -146,7 +160,7 @@ export class ConcertsService {
       throw new ForbiddenException('Konser ini bukan milikmu');
     const nextName = updateConcertDto.name ?? current.name;
     const nextDate = updateConcertDto.date ?? current.date;
-    await this.ensureNoDuplicate(nextName, nextDate, id);
+    await this.ensureNoDuplicate(nextName, nextDate, current.guestScope, id);
 
     try {
       const concert = await this.prisma.concert.update({

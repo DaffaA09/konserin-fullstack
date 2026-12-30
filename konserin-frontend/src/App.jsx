@@ -1,18 +1,27 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useEffectEvent } from "react";
 import Navbar from "./components/Navbar";
 import HeroSection from "./components/HeroSection";
 import ConcertList from "./components/ConcertList";
+import ConcertAssistant from "./components/ConcertAssistant";
 import ConcertForm from "./components/ConcertForm";
 import ConcertManageSection from "./components/ConcertManageSection";
 import AuthForm from "./components/AuthForm";
+import PasswordRecovery from "./components/PasswordRecovery";
 import "./App.css";
 
 const concerts = (
   import.meta.env.VITE_API_URL || "http://localhost:3000/concerts"
 ).replace(/\/$/, "");
-const auth = concerts.replace(/\/concerts$/, "") + "/auth/";
+const api = concerts.replace(/\/concerts$/, "");
+const auth = api + "/auth/";
 const saved = JSON.parse(sessionStorage.getItem("session") || "null");
-const getPage = () => location.hash.slice(1) || "beranda";
+function readRoute() {
+  const [page, params] = location.hash.slice(1).split("?");
+  return {
+    page: page || "beranda",
+    resetToken: page === "reset-password" ? new URLSearchParams(params).get("token") : null,
+  };
+}
 const getSearch = () =>
   new URLSearchParams(location.search).get("search") || "";
 
@@ -35,11 +44,67 @@ async function request(url, { method = "GET", payload, token, signal } = {}) {
   return data;
 }
 
+async function authenticate(mode, payload, signal) {
+  try {
+    if (mode === "guest") {
+      const timeout = AbortSignal.timeout(15000);
+      signal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    }
+    const result = await request(auth + mode, { method: "POST", payload, signal });
+    return { ...result, expires: Date.now() + result.expiresIn * 1000 };
+  } catch (error) {
+    if (mode !== "guest") throw error;
+    throw new Error(
+      error.status === 429
+        ? "Terlalu banyak permintaan. Coba lagi dalam satu menit."
+        : "Gagal masuk sebagai tamu. Periksa koneksi atau coba lagi nanti.",
+    );
+  }
+}
+
+function GuestEntry({ session, onSuccess }) {
+  const [error, setError] = useState("");
+  const finish = useEffectEvent(onSuccess);
+  useEffect(() => {
+    if (error) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const current =
+          session ?? (await authenticate("guest", undefined, controller.signal));
+        if (!controller.signal.aborted) finish(current);
+      } catch (e) {
+        if (!controller.signal.aborted) setError(e.message);
+      }
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [session, error]);
+  return (
+    <section className="form-section auth">
+      <p className="eyebrow">AKUN KONSERIN</p>
+      {error ? (
+        <>
+          <p role="alert" className="feedback error">{error}</p>
+          <button className="submit-button" onClick={() => setError("")}>
+            Coba lagi
+          </button>{" "}
+          <a className="forgot-link" href="#login">Login dengan email</a>
+        </>
+      ) : (
+        <h2 role="status">{session ? "Membuka Konserin…" : "Masuk sebagai tamu…"}</h2>
+      )}
+    </section>
+  );
+}
+
 export default function App() {
   const [session, setSession] = useState(() =>
     saved?.expires > Date.now() ? saved : null,
   );
-  const [page, setPage] = useState(getPage);
+  const [{ page, resetToken }, setRoute] = useState(readRoute);
   const [search, setSearch] = useState(getSearch);
   const [category, setCategory] = useState("Semua");
   const [status, setStatus] = useState("Semua");
@@ -49,7 +114,10 @@ export default function App() {
   const [notice, notify] = useState("");
   const mine = page === "kelola";
   const locked = mine || page === "tambah";
-  const home = !locked && !["login", "daftar"].includes(page);
+  const assistant = page === "asisten";
+  const recovery = page === "lupa-sandi" || page === "reset-password";
+  const browse = !locked && !recovery && !["login", "daftar", "tamu"].includes(page);
+  const home = browse && !assistant;
   const query = home ? search.trim() : "";
   const resource = JSON.stringify([mine, query, version]);
   const loading = response?.resource !== resource;
@@ -58,7 +126,7 @@ export default function App() {
   function navigate(to) {
     notify("");
     location.hash = to;
-    setPage(to);
+    setRoute(readRoute());
     window.scrollTo(0, 0);
     if (to === "konser")
       requestAnimationFrame(() =>
@@ -72,19 +140,24 @@ export default function App() {
   }
   useEffect(() => {
     function sync() {
-      setPage(getPage());
+      setRoute(readRoute());
       setSearch(getSearch());
     }
     window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
   }, []);
   useEffect(() => {
+    if (page === "reset-password" && location.hash.includes("?")) {
+      history.replaceState(null, "", "#reset-password");
+    }
+  }, [page, resetToken]);
+  useEffect(() => {
     if (!session) return;
     const timer = setTimeout(logout, session.expires - Date.now());
     return () => clearTimeout(timer);
   }, [session]);
   useEffect(() => {
-    if (!home && !(mine && session)) return;
+    if (!browse && !(mine && session)) return;
     const controller = new AbortController();
 
     const timer = setTimeout(
@@ -99,7 +172,7 @@ export default function App() {
                   : ""),
             {
               signal: controller.signal,
-              token: mine ? session.accessToken : null,
+              token: mine || session?.isGuest ? session.accessToken : null,
             },
           );
           if (!controller.signal.aborted) {
@@ -123,7 +196,7 @@ export default function App() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [home, mine, query, session, resource]);
+  }, [browse, mine, query, session, resource]);
   function changeSearch(value) {
     setSearch(value);
     const url = new URL(location.href);
@@ -137,16 +210,25 @@ export default function App() {
     setStatus("Semua");
     setSort("default");
   }
-  async function authenticate(mode, payload) {
-    const result = await request(auth + mode, { method: "POST", payload });
-    const current = {
-      ...result,
-      expires: Date.now() + result.expiresIn * 1000,
-    };
+  function startSession(current) {
     sessionStorage.setItem("session", JSON.stringify(current));
     setSession(current);
     refresh((n) => n + 1);
-    navigate(locked ? page : "beranda");
+    if (page === "tamu") history.replaceState(null, "", "#beranda");
+    navigate(locked || assistant ? page : "beranda");
+  }
+  async function generateCriteria(description, signal) {
+    try {
+      return await request(api + "/api/ai/concert-assistant", {
+        method: "POST",
+        payload: { description },
+        token: session.accessToken,
+        signal,
+      });
+    } catch (error) {
+      if (error.status === 401) logout();
+      throw error;
+    }
   }
   async function save(method, id, payload) {
     try {
@@ -223,12 +305,39 @@ export default function App() {
             </button>
           </div>
         )}
-        {(!session && locked) || (!locked && !home) ? (
+        {session?.isGuest && (locked || home) && (
+          <p className="guest-note">
+            <strong>Mode tamu</strong> · Konser yang kamu buat hanya terlihat di
+            sesi ini. Sesi berakhir saat logout, tab ditutup, atau setelah 24 jam.
+          </p>
+        )}
+        {page === "tamu" ? (
+          <GuestEntry session={session} onSuccess={startSession} />
+        ) : recovery ? (
+          <PasswordRecovery
+            key={page}
+            reset={page === "reset-password"}
+            token={resetToken}
+            send={(path, payload) => request(auth + path, { method: "POST", payload })}
+            onReset={logout}
+            go={navigate}
+          />
+        ) : assistant ? (
+          <ConcertAssistant
+            concerts={items}
+            state={state}
+            generate={session ? generateCriteria : null}
+            authenticate={authenticate}
+            onLogin={startSession}
+          />
+        ) : (!session && locked) || (!locked && !browse) ? (
           <AuthForm
             key={page}
             locked={locked}
             register={page === "daftar"}
+            allowGuest={!session}
             submit={authenticate}
+            onSuccess={startSession}
           />
         ) : mine ? (
           state || (

@@ -1,26 +1,17 @@
-import helmet from 'helmet';
+import { existsSync } from 'node:fs';
 import { secret } from './auth/jwt.guard.js';
-import { ValidationPipe } from '@nestjs/common';
+import { configureApp } from './configure-app.js';
 import { NestFactory } from '@nestjs/core';
 import { AppModule, ObserveInstrument } from './app.module.js';
 
 async function bootstrap() {
-  if (!process.env.JWT_SECRET) process.loadEnvFile('.env');
+  if (existsSync('.env')) process.loadEnvFile('.env');
   secret();
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
   });
 
-  app.use(helmet());
-  app.enableCors();
-
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
+  configureApp(app);
 
   const port = process.env.PORT ?? 3000;
   await app.listen(port);

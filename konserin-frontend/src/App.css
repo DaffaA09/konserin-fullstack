@@ -307,27 +307,6 @@ textarea {
 .action-button.delete:hover {
   background: #fdf0ef;
 }
-.confirm-box {
-  margin-top: 20px;
-  padding: 18px 20px;
-  background: #fdf0ef;
-  border: 1px solid #f4cbc7;
-  border-radius: 8px;
-}
-.confirm-box p {
-  margin: 0 0 14px;
-  font-size: 13px;
-  color: #6e1f18;
-}
-.confirm-delete-button {
-  border: 0;
-  border-radius: 5px;
-  padding: 10px 16px;
-  background: #c73e30;
-  color: #fff;
-  font-weight: 700;
-  cursor: pointer;
-}
 .manage-edit-box {
   margin-top: 24px;
 }
@@ -636,17 +615,107 @@ button:disabled {
   outline: 3px solid #c94232;
   outline-offset: -3px;
 }
-.preview {
+.poster-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  align-items: end;
+  min-width: 0;
+}
+.poster-thumb {
+  display: block;
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  background: #faf9f7;
+  border: 1px solid #ded9df;
+  border-radius: 7px;
+  cursor: zoom-in;
+}
+.poster-thumb:hover {
+  border-color: #c94232;
+}
+.poster-thumb img,
+.poster-dialog img {
+  display: block;
   width: 100%;
-  max-height: 40vh;
+  height: 100%;
   object-fit: contain;
 }
+.poster-dialog {
+  padding: 12px;
+  border: none;
+  border-radius: 16px;
+  width: min(560px, 92%);
+}
+.poster-dialog img {
+  height: auto;
+  max-height: 70dvh;
+}
+.poster-dialog button {
+  display: block;
+  margin: 0 0 10px auto;
+}
+.poster-dialog::backdrop {
+  background: #15111dcc;
+}
+.poster-error {
+  grid-column: 1/-1;
+  color: #ac3729;
+}
+.delete-dialog p[role="alert"] {
+  color: #ac3729;
+}
+
 .auth {
   max-width: 440px;
   margin: auto;
 }
 .auth .concert-form {
   grid-template-columns: 1fr;
+}
+.auth .concert-form > .submit-button {
+  justify-self: stretch;
+}
+.guest-access {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+  color: #655d6a;
+}
+.guest-access span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.guest-access span::before,
+.guest-access span::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #e9e4e9;
+}
+.guest-access button {
+  padding: 12px;
+  color: #a83324;
+  border-color: #efb5a9;
+  border-radius: 9px;
+}
+.guest-access button:hover:not(:disabled) {
+  background: #fff0eb;
+}
+.guest-access small {
+  line-height: 1.5;
+}
+.guest-note {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  background: #fff3ee;
+  border-radius: 10px;
+  color: #743427;
+  font-size: 14px;
+  line-height: 1.5;
 }
 .concert-form label {
   font-size: 14px;
@@ -751,6 +820,49 @@ html {
 .navigation {
   display: contents;
 }
+.account-dialog {
+  width: min(390px, 92%);
+  padding: clamp(20px, 4vw, 30px);
+  border: none;
+  border-radius: 20px;
+  color: #231e29;
+  text-align: center;
+  box-shadow: 0 20px 60px #180d2540;
+}
+.account-dialog::backdrop {
+  background: #15111db3;
+  backdrop-filter: blur(4px);
+}
+.account-dialog svg {
+  padding: 10px;
+  background: #fff0eb;
+  color: #be3929;
+  border-radius: 50%;
+}
+.account-dialog h2 {
+  margin: 12px 0 8px;
+  font-size: 24px;
+}
+.account-dialog p {
+  margin: 0 0 22px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #625e6b;
+}
+.login-success button {
+  width: 100%;
+}
+.account-dialog > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.account-dialog button {
+  justify-self: stretch;
+  padding: 10px 6px;
+  font-size: 15px;
+  border-radius: 9px;
+}
 .navbar nav,
 .account {
   display: flex;
@@ -772,8 +884,8 @@ html {
   font-weight: 700;
   cursor: pointer;
 }
-.nav-add:hover,
-.nav-add.active {
+.nav-add:active,
+.nav-add[aria-current="page"] {
   background: #a83324;
   border-color: #a83324;
   color: white;
@@ -792,11 +904,8 @@ html {
   font-weight: 600;
   white-space: nowrap;
 }
-.nav-sections a:hover,
-.nav-sections a[aria-current] {
-  color: #bd3929;
-}
 .nav-sections a:active {
+  color: #bd3929;
   box-shadow: inset 0 -3px #c94232;
 }
 @media (min-width: 1051px) {

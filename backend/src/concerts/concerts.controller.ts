@@ -1,4 +1,8 @@
-import { JwtGuard, type VerifiedRequest } from '../auth/jwt.guard.js';
+import {
+  JwtGuard,
+  ViewerGuard,
+  type VerifiedRequest,
+} from '../auth/jwt.guard.js';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 import { Req, Query, UseGuards } from '@nestjs/common';
 import {
@@ -6,6 +10,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   ParseIntPipe,
   Patch,
@@ -28,22 +33,34 @@ export class ConcertsController {
     @Req() req: VerifiedRequest,
     @Body() createConcertDto: CreateConcertDto,
   ) {
-    return this.concertsService.create(createConcertDto, req.ownerId);
+    return this.concertsService.create(
+      createConcertDto,
+      req.ownerId,
+      req.guestScope,
+    );
   }
 
+  @UseGuards(ViewerGuard)
+  @Header('Cache-Control', 'private, no-store')
   @Get()
-  findAll(@Query() query: SearchDto) {
-    return this.concertsService.findAll(query.search?.trim());
+  findAll(@Query() query: SearchDto, @Req() req: VerifiedRequest) {
+    return this.concertsService.findAll(
+      query.search?.trim(),
+      undefined,
+      req.guestScope,
+    );
   }
   @UseGuards(JwtGuard)
   @Get('mine')
   mine(@Req() req: VerifiedRequest) {
-    return this.concertsService.findAll(undefined, req.ownerId);
+    return this.concertsService.findAll(undefined, req.ownerId, req.guestScope);
   }
 
+  @UseGuards(ViewerGuard)
+  @Header('Cache-Control', 'private, no-store')
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.concertsService.findOne(id);
+  findOne(@Param('id', ParseIntPipe) id: number, @Req() req: VerifiedRequest) {
+    return this.concertsService.findOne(id, req.guestScope);
   }
 
   @UseGuards(JwtGuard)

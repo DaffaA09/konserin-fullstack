@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import ConcertForm from "./ConcertForm";
 function ConcertManageSection({ konser, onUpdateKonser, onDeleteKonser }) {
   const [editingConcert, setEditingConcert] = useState(null);
   const [confirmDeleteConcert, setConfirmDeleteConcert] = useState(null);
+  const deleteDialog = useRef(null);
   const [deleting, setDeleting] = useState(false);
 
   const [error, setError] = useState("");
@@ -15,11 +16,11 @@ function ConcertManageSection({ konser, onUpdateKonser, onDeleteKonser }) {
       />
     );
   async function handleConfirmDelete() {
-    if (!confirmDeleteConcert) return;
+    if (!confirmDeleteConcert || deleting) return;
     setDeleting(true);
     try {
       await onDeleteKonser(confirmDeleteConcert);
-      setConfirmDeleteConcert(null);
+      deleteDialog.current?.close();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -53,7 +54,6 @@ function ConcertManageSection({ konser, onUpdateKonser, onDeleteKonser }) {
                   type="button"
                   className="action-button"
                   onClick={() => {
-                    setConfirmDeleteConcert(null);
                     setEditingConcert(item);
                     window.scrollTo(0, 0);
                   }}
@@ -63,13 +63,11 @@ function ConcertManageSection({ konser, onUpdateKonser, onDeleteKonser }) {
                 <button
                   type="button"
                   className="action-button delete"
+                  aria-haspopup="dialog"
                   onClick={() => {
-                    setEditingConcert(null);
                     setError("");
                     setConfirmDeleteConcert(item);
-                    requestAnimationFrame(() =>
-                      document.querySelector(".confirm-box")?.scrollIntoView(),
-                    );
+                    deleteDialog.current.showModal();
                   }}
                 >
                   Hapus
@@ -80,38 +78,54 @@ function ConcertManageSection({ konser, onUpdateKonser, onDeleteKonser }) {
         </div>
       )}
 
-      {confirmDeleteConcert && (
-        <div
-          className="confirm-box"
-          role="alertdialog"
-          aria-labelledby="confirm-delete-title"
+      <dialog
+        ref={deleteDialog}
+        className="account-dialog delete-dialog"
+        aria-labelledby="confirm-delete-title"
+        aria-describedby="delete-description"
+        onCancel={(event) => {
+          if (deleting) event.preventDefault();
+        }}
+        onClose={() => setConfirmDeleteConcert(null)}
+      >
+        <svg
+          width="44"
+          height="44"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
         >
-          <p id="confirm-delete-title">
-            Apakah kamu yakin ingin menghapus konser{" "}
-            <strong>&ldquo;{confirmDeleteConcert.name}&rdquo;</strong>? Tindakan
-            ini tidak dapat dibatalkan.
-          </p>
-          {error && <p role="alert">{error}</p>}
-          <div className="form-actions">
-            <button
-              type="button"
-              className="confirm-delete-button"
-              onClick={handleConfirmDelete}
-              disabled={deleting}
-            >
-              {deleting ? "Menghapus..." : "Ya, hapus konser"}
-            </button>
-            <button
-              type="button"
-              className="cancel-button"
-              onClick={() => setConfirmDeleteConcert(null)}
-              disabled={deleting}
-            >
-              Batal
-            </button>
-          </div>
+          <path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7" />
+        </svg>
+        <h2 id="confirm-delete-title">Hapus konser ini?</h2>
+        <p id="delete-description">
+          Konser <strong>“{confirmDeleteConcert?.name}”</strong> akan dihapus
+          dari jadwal. Tindakan ini tidak dapat dibatalkan.
+        </p>
+        {error && <p role="alert">{error}</p>}
+        <div>
+          <button
+            type="button"
+            className="cancel-button"
+            onClick={() => deleteDialog.current.close()}
+            disabled={deleting}
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            className="submit-button"
+            onClick={handleConfirmDelete}
+            disabled={deleting}
+          >
+            {deleting ? "Menghapus..." : "Ya, hapus"}
+          </button>
         </div>
-      )}
+      </dialog>
     </section>
   );
 }

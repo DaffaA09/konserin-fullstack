@@ -10,6 +10,13 @@ Content-Type: application/json
 ### Pencarian publik
 GET {{baseUrl}}/concerts?search=jakarta
 
+### Asisten AI (draf saja)
+POST {{baseUrl}}/api/ai/concert-assistant
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"description":"Cari konser jazz di Jakarta bulan Maret 2027 maksimal 600 ribu"}
+
 ### Konser saya
 GET {{baseUrl}}/concerts/mine
 Authorization: Bearer {{login.response.body.$.accessToken}}

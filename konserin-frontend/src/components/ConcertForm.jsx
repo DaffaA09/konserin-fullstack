@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const formAwal = {
   venue: "",
@@ -16,6 +16,56 @@ const formAwal = {
   status: "Tersedia",
   description: "",
 };
+
+function PosterPreview({ url }) {
+  const dialog = useRef(null);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 350);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!ready) return null;
+  if (failed)
+    return (
+      <small role="status" className="poster-error">
+        Poster tidak bisa dimuat. Periksa URL gambar.
+      </small>
+    );
+  return (
+    <>
+      <button
+        type="button"
+        className="poster-thumb"
+        aria-label="Perbesar poster"
+        title="Perbesar poster"
+        aria-haspopup="dialog"
+        onClick={() => dialog.current.showModal()}
+      >
+        <img
+          src={url}
+          alt=""
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+        />
+      </button>
+      <dialog
+        ref={dialog}
+        className="poster-dialog"
+        aria-label="Pratinjau poster"
+      >
+        <button
+          type="button"
+          className="cancel-button"
+          onClick={() => dialog.current.close()}
+        >
+          Tutup ×
+        </button>
+        <img alt="Pratinjau poster" src={url} referrerPolicy="no-referrer" />
+      </dialog>
+    </>
+  );
+}
 
 function ConcertForm({ onTambahKonser, concert, onCancel }) {
   const [form, setForm] = useState({ ...formAwal, ...concert });
@@ -145,25 +195,22 @@ function ConcertForm({ onTambahKonser, concert, onCancel }) {
             placeholder="https://"
           />
         </label>
-        <label>
-          URL poster
-          <input
-            type="url"
-            pattern="https?://.+"
-            name="posterUrl"
-            value={form.posterUrl}
-            onChange={handleChange}
-            placeholder="https://"
-          />
-        </label>
-        {/^https?:\/\//i.test(form.posterUrl) && (
-          <img
-            className="preview"
-            src={form.posterUrl}
-            referrerPolicy="no-referrer"
-            alt="Pratinjau poster"
-          />
-        )}
+        <div className="poster-field">
+          <label>
+            URL poster
+            <input
+              type="url"
+              pattern="https?://.+"
+              name="posterUrl"
+              value={form.posterUrl}
+              onChange={handleChange}
+              placeholder="https://"
+            />
+          </label>
+          {/^https?:\/\/\S+/i.test(form.posterUrl.trim()) && (
+            <PosterPreview key={form.posterUrl} url={form.posterUrl.trim()} />
+          )}
+        </div>
         <label>
           Harga tiket mulai (Rp)
           <input

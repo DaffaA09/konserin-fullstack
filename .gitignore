@@ -20,6 +20,13 @@ npm-debug.log*
 # Test coverage
 coverage/
 
+# Local coursework and Word temporary files
+Tugas-13-Konserin.docx
+Petunjuk-Tugas-13.txt
+Tugas-13-Konserin.pdf
+Tugas13_*_Konserin.pdf
+~$*.docx
+
 # AI agent generated skill files (from Nest CLI)
 .agents/
 .claude/
